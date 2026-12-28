@@ -1,4 +1,15 @@
 package relogio;
+import java.awt.CardLayout;
+import java.awt.FlowLayout;
+import java.awt.GridLayout;
+import java.awt.Toolkit;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import javax.swing.JCheckBox;
+import javax.swing.JLabel;
+import javax.swing.JTextField;
+import java.time.LocalTime;
+import javax.swing.JComboBox;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Dimension;
@@ -19,8 +30,11 @@ public class Relogio {
 		JFrame janela = new JFrame("Relógio");
 		janela.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
 		janela.setLayout(new BorderLayout());
+		JPanel telas = new JPanel(new CardLayout());
+		JPanel telaPrincipal = new JPanel(new BorderLayout());
 		PainelRelogio painel = new PainelRelogio();
-		janela.add(painel, BorderLayout.CENTER);
+		telaPrincipal.add(painel, BorderLayout.CENTER);
+		telas.add(telaPrincipal, "principal");
 		JPanel botoes = new JPanel();
 		botoes.setBackground(new Color(6, 63, 51));
 		JButton btnAlarme = new JButton("Alarme");
@@ -31,7 +45,7 @@ public class Relogio {
 		btnMundial.setFont(fonteBotao);
 		btnCronometro.setFont(fonteBotao);
 		btnAlarme.addActionListener(e ->
-		JOptionPane.showMessageDialog(janela, "Tela do alarme: próxima parte."));
+		((CardLayout) telas.getLayout()).show(telas, "alarme"));
 		btnMundial.addActionListener(e ->
 		JOptionPane.showMessageDialog(janela, "Tela do relógio mundial: próxima parte."));
 		btnCronometro.addActionListener(e ->
@@ -39,7 +53,10 @@ public class Relogio {
 		botoes.add(btnAlarme);
 		botoes.add(btnMundial);
 		botoes.add(btnCronometro);
-		janela.add(botoes, BorderLayout.SOUTH);
+		telaPrincipal.add(botoes, BorderLayout.SOUTH);
+		PainelAlarme painelAlarme = new PainelAlarme(telas);
+		telas.add(painelAlarme, "alarme");
+		janela.add(telas, BorderLayout.CENTER);
 		janela.pack();
 		janela.setLocationRelativeTo(null);
 		janela.setVisible(true); });}}
@@ -118,4 +135,89 @@ public class Relogio {
 			if (aceso) { g2.setColor(DIGITO); }
 			else { g2.setColor(DIGITO_APAGADO); }
 			g2.fillRoundRect(x, y, largura, altura, 10, 10);}}
-	
+	class PainelAlarme extends JPanel {
+		private JPanel telas;
+		private JCheckBox[] ativar = new JCheckBox[3];
+		private JTextField[] hora = new JTextField[3];
+		private JComboBox<String>[] modo = new JComboBox[3];
+		private JTextField[] data = new JTextField[3];
+		private String[] ultimoDisparo = {"", "", ""};
+		PainelAlarme(JPanel telas) {
+			this.telas = telas;
+			setBackground(new Color(6, 63, 51));
+			setPreferredSize(new Dimension(820, 480));
+			setLayout(new BorderLayout());
+			JPanel topo = new JPanel(new FlowLayout(FlowLayout.LEFT));
+			topo.setBackground(new Color(6, 63, 51));
+			JButton btnInicio = new JButton("Início");
+			btnInicio.setFont(new Font("SanSerif", Font.BOLD, 16));
+			btnInicio.addActionListener(e ->
+			((CardLayout) telas.getLayout()).show(telas, "principal"));
+			topo.add(btnInicio);
+			JLabel titulo = new JLabel("Alarme");
+			titulo.setFont(new Font("SanSerif", Font.BOLD, 28));
+			titulo.setForeground(Color.WHITE);
+			topo.add(titulo);
+			add(topo, BorderLayout.NORTH);
+			JPanel linhas = new JPanel(new GridLayout(3, 1, 10, 10));
+			linhas.setBackground(new Color(6, 63, 51));
+			String[] horasPadrao = {"07:00", "08:00", "09:00"};
+			String hoje = LocalDate.now()
+					.format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
+			for (int i =0; i <3; i++) {
+				JPanel linha = new JPanel(new FlowLayout(FlowLayout.LEFT, 15, 25));
+				linha.setBackground(new Color(10, 92, 72));
+				ativar[i] = new JCheckBox("Alarme " + (i + 1));
+				ativar[i].setFont(new Font("SansSerif", Font.BOLD, 18));
+				ativar[i].setBackground(new Color(10, 92, 72));
+				ativar[i].setForeground(Color.WHITE);
+				hora[i] = new JTextField(horasPadrao[i], 5);
+				hora[i].setFont(new Font("SansSerif", Font.BOLD, 22));
+				modo[i] = new JComboBox<>(new String[] {"Todo dia", "Numa data"});
+				modo[i].setFont(new Font("SansSerif", Font.PLAIN, 16));
+				data[i] = new JTextField(hoje, 10);
+				data[i].setFont(new Font("SansSerif", Font.PLAIN, 18));
+				data[i].setEnabled(false);
+				int indice = i;
+				modo[i].addActionListener(e ->
+				data[indice].setEnabled("Numa data".equals(modo[indice].getSelectedItem())));
+				linha.add(ativar[i]);
+				linha.add(hora[i]);
+				linha.add(modo[i]);
+				linha.add(data[i]);
+				linhas.add(linha); }
+			add(linhas, BorderLayout.CENTER);
+			JLabel aviso = new JLabel("Deixe o programa aberto para o alarme tocar. ");
+			aviso.setFont(new Font("SansSerif", Font.ITALIC, 15));
+			aviso.setForeground(Color.WHITE);
+			add(aviso, BorderLayout.SOUTH);
+			Timer timer = new Timer(1000, e -> verificar());
+			timer.start(); }
+		private void verificar() {
+			String horaAgora = LocalTime.now()
+					.format(DateTimeFormatter.ofPattern("HH:mm"));
+			String hoje = LocalDate.now()
+					.format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
+			for (int i =0; i < 3; i++) {
+				if (!ativar[i].isSelected()) { continue; }
+				if ("Numa data".equals(modo[i].getSelectedItem())
+						&& !data[i].getText().trim().equals(hoje)) { continue; }
+						if (!hora[i].getText().trim().equals(horaAgora)) { continue; }
+						
+				String chave = hoje + " " + horaAgora;
+				if(chave.equals(ultimoDisparo[i])) { continue; }
+				ultimoDisparo[i] = chave;
+				new Thread(() -> {
+					for (int apito = 0; apito < 15; apito++) {
+						Toolkit.getDefaultToolkit().beep();
+						try { Thread.sleep(600); }
+						catch (InterruptedException erro) { break; }
+					}
+				}
+			).start();
+				JOptionPane.showMessageDialog(this,
+						"Alarme " + (i + 1) + ": " + horaAgora);
+				if ("Numa data".equals(modo[i].getSelectedItem())) { ativar[i].setSelected(false); }
+				}
+			    }  
+		        }
