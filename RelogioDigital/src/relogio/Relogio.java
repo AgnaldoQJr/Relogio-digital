@@ -1,31 +1,37 @@
 package relogio;
-import java.awt.CardLayout;
-import java.awt.FlowLayout;
-import java.awt.GridLayout;
-import java.awt.Toolkit;
-import java.time.LocalDate;
-import java.time.format.DateTimeFormatter;
-import javax.swing.JCheckBox;
-import javax.swing.JLabel;
-import javax.swing.JTextField;
-import java.time.LocalTime;
-import javax.swing.JComboBox;
 import java.awt.BorderLayout;
+import java.awt.CardLayout;
 import java.awt.Color;
 import java.awt.Dimension;
+import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.GridLayout;
 import java.awt.RenderingHints;
+import java.awt.Toolkit;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
-import javax.swing.JButton;
-import javax.swing.JFrame;
-import javax.swing.JOptionPane;
-import javax.swing.JPanel;
-import javax.swing.SwingUtilities;
-import javax.swing.Timer;
+import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
+
+import javax.swing.BoxLayout;
+import javax.swing.JButton;
+import javax.swing.JCheckBox;
+import javax.swing.JComboBox;
+import javax.swing.JFrame;
+import javax.swing.JLabel;
+import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.JTextArea;
+import javax.swing.JTextField;
+import javax.swing.SwingUtilities;
+import javax.swing.Timer;
+
+
 public class Relogio {
 	public static void main(String[] args) {
 	SwingUtilities.invokeLater(() -> {
@@ -51,7 +57,7 @@ public class Relogio {
 		btnMundial.addActionListener(e ->
 		((CardLayout) telas.getLayout()).show(telas, "Mundial"));
 		btnCronometro.addActionListener(e ->
-		JOptionPane.showMessageDialog(janela, "Tela do cronômetro: próxima parte."));
+		((CardLayout) telas.getLayout()).show(telas, "cronometro"));
 		botoes.add(btnAlarme);
 		botoes.add(btnMundial);
 		botoes.add(btnCronometro);
@@ -60,6 +66,8 @@ public class Relogio {
 		telas.add(painelAlarme, "alarme");
 		PainelMundial painelMundial = new PainelMundial(telas);
 		telas.add(painelMundial, "Mundial");
+		PainelCronometro painelCronometro = new PainelCronometro(telas);
+		telas.add(painelCronometro, "cronometro");
 		janela.add(telas, BorderLayout.CENTER);
 		janela.pack();
 		janela.setLocationRelativeTo(null);
@@ -291,5 +299,114 @@ class PainelMundial extends JPanel {
 		hora.setText(agora.format(
 				DateTimeFormatter.ofPattern("HH:mm:ss")));
 		data.setText(agora.format(DateTimeFormatter.ofPattern("dd/MM/yyyy")));
-	}
-}
+	} }
+	class PainelCronometro extends JPanel {
+
+	    private JLabel tempo;
+	    private JTextArea voltas;
+	    private JButton btnIniciar;
+	    private boolean rodando = false;
+	    private long inicio;
+	    private long acumulado = 0;
+	    private int numeroVolta = 0;
+
+	    PainelCronometro(JPanel telas) {
+	        setBackground(new Color(6, 63, 51));
+	        setPreferredSize(new Dimension(820, 480));
+	        setLayout(new BorderLayout());
+
+	        JPanel topo = new JPanel(new FlowLayout(FlowLayout.LEFT));
+	        topo.setBackground(new Color(6, 63, 51));
+	        JButton btnInicio = new JButton("Início");
+	        btnInicio.setFont(new Font("SansSerif", Font.BOLD, 16));
+	        btnInicio.addActionListener(e ->
+	            ((CardLayout) telas.getLayout()).show(telas, "principal"));
+	        JLabel titulo = new JLabel("Cronômetro");
+	        titulo.setFont(new Font("SansSerif", Font.BOLD, 28));
+	        titulo.setForeground(Color.WHITE);
+	        topo.add(btnInicio);
+	        topo.add(titulo);
+	        add(topo, BorderLayout.NORTH);
+
+	        JPanel centro = new JPanel();
+	        centro.setBackground(new Color(6, 63, 51));
+	        centro.setLayout(new BoxLayout(centro, BoxLayout.Y_AXIS));
+
+	        tempo = new JLabel("00:00:00.000", JLabel.CENTER);
+	        tempo.setFont(new Font("SansSerif", Font.BOLD, 64));
+	        tempo.setForeground(Color.WHITE);
+	        tempo.setAlignmentX(CENTER_ALIGNMENT);
+
+	        JPanel botoes = new JPanel();
+	        botoes.setBackground(new Color(6, 63, 51));
+	        btnIniciar = new JButton("Iniciar");
+	        JButton btnVolta = new JButton("Volta");
+	        JButton btnZerar = new JButton("Zerar");
+	        Font fonteBotao = new Font("SansSerif", Font.BOLD, 18);
+	        btnIniciar.setFont(fonteBotao);
+	        btnVolta.setFont(fonteBotao);
+	        btnZerar.setFont(fonteBotao);
+	        botoes.add(btnIniciar);
+	        botoes.add(btnVolta);
+	        botoes.add(btnZerar);
+
+	        voltas = new JTextArea(6, 30);
+	        voltas.setFont(new Font("Monospaced", Font.PLAIN, 16));
+	        voltas.setEditable(false);
+	        JScrollPane rolagem = new JScrollPane(voltas);
+
+	        centro.add(tempo);
+	        centro.add(botoes);
+	        centro.add(rolagem);
+	        add(centro, BorderLayout.CENTER);
+
+	        btnIniciar.addActionListener(e -> {
+	            if (rodando) {
+	                acumulado += System.currentTimeMillis() - inicio;
+	                rodando = false;
+	                btnIniciar.setText("Continuar");
+	            } else {
+	                inicio = System.currentTimeMillis();
+	                rodando = true;
+	                btnIniciar.setText("Pausar");
+	            }
+	        });
+
+	        btnVolta.addActionListener(e -> {
+	            if (rodando) {
+	                numeroVolta++;
+	                voltas.append("Volta " + numeroVolta + ": "
+	                    + formatar(decorrido()) + "\n");
+	            }
+	        });
+
+	        btnZerar.addActionListener(e -> {
+	            rodando = false;
+	            acumulado = 0;
+	            numeroVolta = 0;
+	            voltas.setText("");
+	            btnIniciar.setText("Iniciar");
+	            tempo.setText("00:00:00.000");
+	        });
+
+	        Timer timer = new Timer(10, e -> {
+	            if (rodando) {
+	                tempo.setText(formatar(decorrido()));
+	            }
+	        });
+	        timer.start();
+	    }
+
+	    private long decorrido() {
+	        return acumulado + (System.currentTimeMillis() - inicio);
+	    }
+
+	    private String formatar(long ms) {
+	        long horas = ms / 3600000;
+	        long minutos = (ms / 60000) % 60;
+	        long segundos = (ms / 1000) % 60;
+	        long milis = ms % 1000;
+	        return String.format("%02d:%02d:%02d.%03d",
+	            horas, minutos, segundos, milis);
+	    }
+	} 
